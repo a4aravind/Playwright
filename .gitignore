@@ -1,0 +1,10 @@
+
+# Playwright
+node_modules/
+tests/.env
+tests/05_Locators_Commands/.env.local
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
