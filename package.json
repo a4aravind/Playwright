@@ -5,12 +5,16 @@
   "main": "index.js",
   "scripts": {},
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Aravind S",
+  "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
+    "allure-playwright": "^3.16.0",
     "dotenv": "^18.0.10"
+  },
+  "dependencies": {
+    "allure-commandline": "^2.46.2"
   }
 }

@@ -17,10 +17,38 @@ import {
 } from '@playwright/test/reporter';
 import * as fs from 'fs';
 import * as path from 'path';
-import { analyzeFailure, type RcaVerdict } from '../ai/agents/rcaAgent';
-import { analyzeFlaky, type BuildSummary, type FlakyResult } from '../ai/agents/flakyAnalyzer';
-import { hasApiKey } from '../ai/config/providers';
-import type { HealReport } from './selfHeal';
+
+interface RcaVerdict {
+    severity: string;
+    priority: string;
+    rootCause: string;
+    fixes: string[];
+}
+
+interface BuildSummary {
+    runId: string;
+    tests: Record<string, TestData['status']>;
+}
+
+interface FlakyResult {
+    flaky: string[];
+    counts: { flaky: number; failing: number; total: number };
+    summary?: string;
+}
+
+interface HealReport {
+    failedSelector: string;
+    intent: string;
+    verified: {
+        selector: string;
+        strategy: string;
+        matchCount: number;
+        visible: boolean;
+        reasoning: string;
+    }[];
+    rejected: { selector: string; reason: string }[];
+    unavailableReason?: string;
+}
 
 export interface StepData {
     title: string;
@@ -503,37 +531,13 @@ class CustomTTAReporter implements Reporter {
         return this.outputFile;
     }
 
-    // RCA AI agent: analyze each failed test via the LLM gateway and store a verdict.
+    // This framework does not include the upstream reporter's AI analyzer modules.
     private async runRcaAnalysis(): Promise<void> {
         const failures = this.testResults.filter(
             (t) => t.status === 'failed' || t.status === 'timedOut',
         );
-        if (failures.length === 0) return;
-        if (!hasApiKey()) {
-            console.log('🤖 RCA agent: no LLM API key set — skipping AI verdict.');
-            return;
-        }
-
-        const cap = 10;
-        const toAnalyze = failures.slice(0, cap);
-        if (failures.length > cap) {
-            console.log(`🤖 RCA agent: analyzing first ${cap} of ${failures.length} failures.`);
-        } else {
-            console.log(`🤖 RCA agent analyzing ${toAnalyze.length} failure(s)...`);
-        }
-
-        for (const t of toAnalyze) {
-            try {
-                const verdict = await analyzeFailure({
-                    title: t.fullTitle,
-                    file: t.location,
-                    error: t.error ?? 'Unknown error',
-                    stack: t.errorStack,
-                });
-                this.aiVerdicts.push({ test: t.fullTitle, file: t.location, verdict });
-            } catch (e) {
-                console.warn(`RCA failed for ${t.title}: ${(e as Error).message}`);
-            }
+        if (failures.length > 0) {
+            console.log('🤖 RCA analysis skipped: AI analyzer modules are not installed in this framework.');
         }
     }
 
@@ -570,14 +574,28 @@ class CustomTTAReporter implements Reporter {
         return { prev, curr };
     }
 
-    // Flaky Test Analyzer: diff this build vs the previous build (+ LLM summary).
+    // Compare test statuses locally; the upstream LLM analyzer is not part of this framework.
     private async runFlakyAnalysis(): Promise<void> {
         const { prev, curr } = this.snapshotAndLoadPrev();
         if (!prev) {
             console.log('🔁 Flaky analyzer: only one build recorded — run again to compare.');
             return;
         }
-        this.flakyResult = await analyzeFlaky(prev, curr, hasApiKey());
+        const flaky = Object.keys(prev.tests).filter((title) => {
+            const previousStatus = prev.tests[title];
+            const currentStatus = curr.tests[title];
+            return currentStatus !== undefined
+                && currentStatus !== previousStatus
+                && (previousStatus === 'failed' || previousStatus === 'timedOut'
+                    || currentStatus === 'failed' || currentStatus === 'timedOut');
+        });
+        const failing = Object.values(curr.tests).filter(
+            (status) => status === 'failed' || status === 'timedOut',
+        ).length;
+        this.flakyResult = {
+            flaky,
+            counts: { flaky: flaky.length, failing, total: Object.keys(curr.tests).length },
+        };
         this.prevBuildId = prev.runId;
         this.currBuildId = curr.runId;
         console.log(
