@@ -11,16 +11,16 @@ test("TTA Cart locked_out_user @epic", async ({ page }) => {
 
             await page.goto("https://app.thetestingacademy.com/playwright/ttacart/");
 
-            await test.step('step 1 -  enter username', async()=>{
+            await test.step('step 1 - enter username', async()=>{
                 let username = page.getByPlaceholder("Username",{exact :true});
                 await username.fill("locked_out_user");
             });
 
-            await test.step('step 2 -  enter passsword', async()=>{
+            await test.step('step 2 - enter passsword', async()=>{
                 let password = page.getByRole("textbox",{name: "Password"});
                 await password.fill("tta_secret");
             });
-            await test.step('step 3 -  click login button', async()=>{
+            await test.step('step 3 - click login button', async()=>{
                 let button = page.getByRole('button', { name : "Login"});
                 await button.click();
             });

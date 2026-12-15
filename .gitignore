@@ -8,3 +8,4 @@ tests/05_Locators_Commands/.env.local
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+.env
